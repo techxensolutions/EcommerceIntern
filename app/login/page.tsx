@@ -3,12 +3,17 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Lock, Mail, User, ArrowRight } from 'lucide-react';
 import logo from "@/public/Images/HomeLogo.png";
 
 type AuthMode = 'login' | 'signup';
 
 export default function AuthPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTarget = searchParams.get('redirect'); 
+
   const [mode, setMode] = useState<AuthMode>('login');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [formData, setFormData] = useState({
@@ -20,10 +25,48 @@ export default function AuthPage() {
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (mode === 'signup') {
-      alert(`Account created for ${formData.name || formData.email}!`);
+
+    const mockUserId = "user_" + btoa(formData.email).substring(0, 8);
+    const mockUser = {
+      id: mockUserId,
+      name: mode === 'signup' ? formData.name : formData.email.split('@')[0],
+      email: formData.email,
+    };
+
+    localStorage.setItem("currentUser", JSON.stringify(mockUser));
+
+    const pendingItemData = localStorage.getItem("pending_cart_item");
+    const userCartKey = `cart_${mockUserId}`;
+
+    if (pendingItemData) {
+      const pendingItem = JSON.parse(pendingItemData);
+      
+      const userCartData = localStorage.getItem(userCartKey);
+      let userCart = userCartData ? JSON.parse(userCartData) : [];
+
+      const existingIndex = userCart.findIndex((item: any) => item.id === pendingItem.id);
+      if (existingIndex > -1) {
+        userCart[existingIndex].quantity += 1;
+      } else {
+        userCart.push(pendingItem);
+      }
+
+      localStorage.setItem(userCartKey, JSON.stringify(userCart));
+      localStorage.setItem("cart", JSON.stringify(userCart));
+      localStorage.removeItem("pending_cart_item");
     } else {
-      alert(`Welcome back, ${formData.email}!`);
+      const savedUserCart = localStorage.getItem(userCartKey);
+      if (savedUserCart) {
+        localStorage.setItem("cart", savedUserCart);
+      }
+    }
+
+    window.dispatchEvent(new Event("storage"));
+
+    if (redirectTarget === 'cart') {
+      router.push('/cart');
+    } else {
+      router.push('/profile'); 
     }
   };
 
